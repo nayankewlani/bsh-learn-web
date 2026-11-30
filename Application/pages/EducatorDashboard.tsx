@@ -112,7 +112,9 @@ const EducatorDashboard: React.FC = () => {
 
   // Online status + messages
   const [isOnline, setIsOnline] = useState(false);
+  const [onlineUntil, setOnlineUntil] = useState<Date | null>(null);
   const [togglingOnline, setTogglingOnline] = useState(false);
+  const autoOfflineTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const [conversations, setConversations] = useState<any[]>([]);
   const [convsLoading, setConvsLoading] = useState(false);
   const [openChat, setOpenChat] = useState<{ id: string; name: string; online: boolean } | null>(null);
@@ -149,8 +151,22 @@ const EducatorDashboard: React.FC = () => {
     loadConsultBookings();
     // Always load earnings on mount so the summary card shows real data immediately
     loadEarnings();
-    // Load initial online status from user object
-    if ((user as any)?.isOnline) setIsOnline(true);
+    // Fetch fresh online status from DB (not from stale cached user object)
+    client.get("/educator/online-status").then(r => {
+      setIsOnline(r.data.isOnline);
+      if (r.data.isOnline && r.data.onlineUntil) {
+        const until = new Date(r.data.onlineUntil);
+        setOnlineUntil(until);
+        const msLeft = until.getTime() - Date.now();
+        if (msLeft > 0) {
+          autoOfflineTimerRef.current = setTimeout(async () => {
+            await client.put("/educator/online-status", { isOnline: false }).catch(() => {});
+            setIsOnline(false);
+            setOnlineUntil(null);
+          }, msLeft);
+        }
+      }
+    }).catch(() => {});
     // Load unread count
     client.get("/chat/unread-count").then(r => setUnreadCount(r.data.count || 0)).catch(() => {});
     const countPoll = setInterval(() => {
@@ -158,17 +174,28 @@ const EducatorDashboard: React.FC = () => {
     }, 10000);
     // Poll earnings every 30 s for real-time payout updates
     const earningsPoll = setInterval(() => loadEarnings(true), 30_000);
-    return () => { clearInterval(countPoll); clearInterval(earningsPoll); };
+    return () => { clearInterval(countPoll); clearInterval(earningsPoll); if (autoOfflineTimerRef.current) clearTimeout(autoOfflineTimerRef.current); };
   }, []);
 
   const toggleOnline = async () => {
     setTogglingOnline(true);
     const next = !isOnline;
     try {
-      await client.put("/educator/online-status", { isOnline: next });
+      const { data } = await client.put("/educator/online-status", { isOnline: next });
       setIsOnline(next);
-      if (next) {
+      if (autoOfflineTimerRef.current) clearTimeout(autoOfflineTimerRef.current);
+      if (next && data.onlineUntil) {
+        const until = new Date(data.onlineUntil);
+        setOnlineUntil(until);
+        const msLeft = until.getTime() - Date.now();
+        autoOfflineTimerRef.current = setTimeout(async () => {
+          await client.put("/educator/online-status", { isOnline: false }).catch(() => {});
+          setIsOnline(false);
+          setOnlineUntil(null);
+        }, msLeft);
         client.get("/chat/conversations").then(r => setConversations(r.data.conversations || [])).catch(() => {});
+      } else {
+        setOnlineUntil(null);
       }
     } catch {} finally { setTogglingOnline(false); }
   };
