@@ -113,7 +113,7 @@ const StepBar: React.FC<{ current: number }> = ({ current }) => (
 
 // ── Main page ──────────────────────────────────────────────────────────────
 const AdminEducatorMembership: React.FC = () => {
-  const [tab, setTab] = useState<"list" | "create" | "bulk" | "templates" | "earnings">("list");
+  const [tab, setTab] = useState<"list" | "create" | "bulk" | "templates" | "earnings" | "mou">("list");
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [loading, setLoading] = useState(false);
   const [filterTier, setFilterTier] = useState("");
@@ -123,6 +123,10 @@ const AdminEducatorMembership: React.FC = () => {
   const [detailModal, setDetailModal] = useState(false);
   const [mouViewModal, setMouViewModal] = useState(false);
   const [mouHtml, setMouHtml] = useState("");
+  const [mouList, setMouList] = useState<any[]>([]);
+  const [mouLoading, setMouLoading] = useState(false);
+  const [mouOtp, setMouOtp] = useState<{ otp: string; expiresInSeconds: number } | null>(null);
+  const [mouOtpModal, setMouOtpModal] = useState(false);
   const [earningsModal, setEarningsModal] = useState(false);
   const [earningsData, setEarningsData] = useState<EarningEntry[]>([]);
 
@@ -168,6 +172,7 @@ const AdminEducatorMembership: React.FC = () => {
   });
 
   useEffect(() => { if (tab === "list") fetchMemberships(); }, [tab, filterTier, filterStatus, search]);
+  useEffect(() => { if (tab === "mou") fetchMouList(); }, [tab]);
   useEffect(() => { if (tab === "templates") fetchTemplate(tmplTier); }, [tmplTier, tab]);
   useEffect(() => { if (tab === "earnings") { fetchEarningsAdmin(); fetchEarningsSummary(); } }, [tab]);
   useEffect(() => { if (tab === "bulk") fetchBulkTrainers(); }, [tab]);
@@ -297,6 +302,49 @@ const AdminEducatorMembership: React.FC = () => {
     } catch (e: any) { alert(e?.response?.data?.message || "Failed"); }
   }
 
+  async function fetchMouList() {
+    setMouLoading(true);
+    try {
+      const { data } = await client.get("/mou/list");
+      setMouList(data.mous || []);
+    } catch { /* ignore */ } finally { setMouLoading(false); }
+  }
+
+  async function handleMouViewDoc(mou: any) {
+    setMouHtml(mou.mouContentHtml || "");
+    setMouViewModal(true);
+  }
+
+  async function handleMouViewOtp(mou: any) {
+    try {
+      const userId = mou.userId?._id || mou.userId;
+      const { data } = await client.get(`/mou/admin-otp/${userId}`);
+      setMouOtp({ otp: data.otp, expiresInSeconds: data.expiresInSeconds });
+      setMouOtpModal(true);
+    } catch (e: any) {
+      alert(e?.response?.data?.message || "No active OTP. Ask educator to request OTP first.");
+    }
+  }
+
+  async function handleMouCosign(mou: any) {
+    const name = prompt("Your name as BSH signatory:", "Dr. Pradeep") || "";
+    if (!name) return;
+    try {
+      await client.post(`/mou/cosign/${mou._id}`, { signatoryName: name });
+      alert("MOU co-signed by BSH successfully!");
+      fetchMouList();
+    } catch (e: any) { alert(e?.response?.data?.message || "Failed"); }
+  }
+
+  async function handleMouAdminSign(mou: any) {
+    if (!confirm(`Admin-sign MOU for ${mou.educatorName}? This bypasses OTP.`)) return;
+    try {
+      await client.post(`/mou/admin-sign/${mou._id}`, {});
+      alert("MOU admin-signed successfully!");
+      fetchMouList();
+    } catch (e: any) { alert(e?.response?.data?.message || "Failed"); }
+  }
+
   async function handleSaveTemplate() {
     setTmplSaving(true);
     try {
@@ -384,9 +432,9 @@ const AdminEducatorMembership: React.FC = () => {
 
       {/* Tab bar */}
       <div style={S.tabs}>
-        {(["list","create","bulk","templates","earnings"] as const).map(t => (
+        {(["list","create","bulk","templates","earnings","mou"] as const).map(t => (
           <button key={t} style={tab === t ? S.tabA : S.tab} onClick={() => { setTab(t); if (t === "create") setStep(0); }}>
-            {t === "list" ? "All Educators" : t === "create" ? "+ Onboard Educator" : t === "bulk" ? "⚡ Bulk Assign" : t === "templates" ? "MOU Templates" : "Earnings"}
+            {t === "list" ? "All Educators" : t === "create" ? "+ Onboard Educator" : t === "bulk" ? "⚡ Bulk Assign" : t === "templates" ? "MOU Templates" : t === "mou" ? "📋 MOU Tracker" : "Earnings"}
           </button>
         ))}
       </div>
@@ -915,6 +963,85 @@ const AdminEducatorMembership: React.FC = () => {
           membership={selected}
           onClose={() => { setDetailModal(false); fetchMemberships(); }}
         />
+      )}
+
+      {/* ── MOU TRACKER TAB ── */}
+      {tab === "mou" && (
+        <div>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+            <h3 style={{ margin: 0, color: "#f8fafc" }}>All MOUs ({mouList.length})</h3>
+            <button style={{ ...S.btn, ...S.btnP, fontSize: 12 }} onClick={fetchMouList}>↻ Refresh</button>
+          </div>
+          {mouLoading ? <p style={{ color: "#64748b" }}>Loading…</p> : (
+            <table style={S.table}>
+              <thead>
+                <tr>{["Educator","Tier","Agreement ID","Status","Signed At","BSH Co-sign","Actions"].map(h => <th key={h} style={S.th}>{h}</th>)}</tr>
+              </thead>
+              <tbody>
+                {mouList.map(mou => {
+                  const name = mou.userId?.name || mou.educatorName || "—";
+                  const email = mou.userId?.email || mou.educatorEmail || "—";
+                  const isPending = mou.status === "pending";
+                  const isSigned = mou.status === "signed";
+                  const bshSigned = !!mou.bshSignedAt;
+                  return (
+                    <tr key={mou._id} style={{ background: "#0f172a" }}>
+                      <td style={S.td}>
+                        <div style={{ fontWeight: 700 }}>{name}</div>
+                        <div style={{ fontSize: 11, color: "#64748b" }}>{email}</div>
+                        <div style={{ fontSize: 11, color: "#64748b" }}>{mou.userId?.phone || mou.educatorPhone || ""}</div>
+                      </td>
+                      <td style={S.td}>
+                        <span style={{ ...S.chip, background: (TIER_COLOR as any)[mou.tier] + "22", color: (TIER_COLOR as any)[mou.tier] }}>
+                          {mou.tier ? mou.tier.charAt(0).toUpperCase() + mou.tier.slice(1) : "—"}
+                        </span>
+                      </td>
+                      <td style={S.td}><span style={{ fontSize: 12, color: "#a5b4fc", fontFamily: "monospace" }}>{mou.agreementId || "—"}</span></td>
+                      <td style={S.td}>
+                        <span style={{ ...S.chip, background: isSigned ? "#16a34a22" : isPending ? "#d9770622" : "#6b728022", color: isSigned ? "#22c55e" : isPending ? "#d97706" : "#9ca3af" }}>
+                          {isSigned ? "✓ Signed" : isPending ? "⏳ Pending Sign" : mou.status}
+                        </span>
+                      </td>
+                      <td style={S.td}>{mou.signedAt ? new Date(mou.signedAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—"}</td>
+                      <td style={S.td}>
+                        {bshSigned
+                          ? <span style={{ color: "#22c55e", fontSize: 12 }}>✓ {mou.bshSignatoryName}<br/><span style={{ color: "#64748b", fontSize: 11 }}>{mou.bshSignedAt ? new Date(mou.bshSignedAt).toLocaleDateString("en-IN") : ""}</span></span>
+                          : <span style={{ color: "#64748b", fontSize: 12 }}>Not co-signed</span>}
+                      </td>
+                      <td style={S.td}>
+                        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" as any }}>
+                          <button style={{ ...S.btn, background: "#1e293b", color: "#67e8f9", border: "1px solid #334155", fontSize: 11 }} onClick={() => handleMouViewDoc(mou)}>View Doc</button>
+                          {isPending && (
+                            <>
+                              <button style={{ ...S.btn, background: "#1e293b", color: "#fbbf24", border: "1px solid #334155", fontSize: 11 }} onClick={() => handleMouViewOtp(mou)}>View OTP</button>
+                              <button style={{ ...S.btn, ...S.btnO, fontSize: 11 }} onClick={() => handleMouAdminSign(mou)}>Admin Sign</button>
+                            </>
+                          )}
+                          {isSigned && !bshSigned && (
+                            <button style={{ ...S.btn, ...S.btnG, fontSize: 11 }} onClick={() => handleMouCosign(mou)}>BSH Co-sign</button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+                {mouList.length === 0 && <tr><td colSpan={7} style={{ ...S.td, textAlign: "center", color: "#475569", padding: 28 }}>No MOUs found</td></tr>}
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
+
+      {/* ── MOU OTP MODAL ── */}
+      {mouOtpModal && mouOtp && (
+        <div style={S.modal} onClick={() => setMouOtpModal(false)}>
+          <div style={{ ...S.modalBox, maxWidth: 360 }} onClick={e => e.stopPropagation()}>
+            <h3 style={{ color: "#f8fafc", marginTop: 0 }}>Educator's Active OTP</h3>
+            <div style={{ fontSize: 48, fontWeight: 900, letterSpacing: 12, color: "#a5b4fc", textAlign: "center", padding: "20px 0" }}>{mouOtp.otp}</div>
+            <p style={{ color: "#64748b", fontSize: 13, textAlign: "center" }}>Expires in {Math.floor(mouOtp.expiresInSeconds / 60)}m {mouOtp.expiresInSeconds % 60}s</p>
+            <button style={{ ...S.btn, ...S.btnP, width: "100%" }} onClick={() => setMouOtpModal(false)}>Close</button>
+          </div>
+        </div>
       )}
 
       {/* ── MOU VIEW MODAL ── */}
