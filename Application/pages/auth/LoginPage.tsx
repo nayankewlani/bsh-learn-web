@@ -20,13 +20,26 @@ const LoginPage: React.FC = () => {
   const { isDark } = useThemeStore();
   const navigate = useNavigate();
 
-  // Load Google Identity Services script
+  // Handle Google OAuth callback (token returned in URL hash after redirect)
   useEffect(() => {
-    const script = document.createElement("script");
-    script.src = "https://accounts.google.com/gsi/client";
-    script.async = true;
-    document.body.appendChild(script);
-    return () => { try { document.body.removeChild(script); } catch {} };
+    const hash = window.location.hash;
+    if (hash && hash.includes("access_token=")) {
+      const params = new URLSearchParams(hash.slice(1));
+      const accessToken = params.get("access_token");
+      if (accessToken) {
+        window.history.replaceState(null, "", window.location.pathname);
+        setSocialLoading(true);
+        client.post("/auth/google", { access_token: accessToken })
+          .then(({ data }) => {
+            localStorage.setItem("accessToken", data.accessToken);
+            localStorage.setItem("refreshToken", data.refreshToken);
+            useAuthStore.setState({ user: data.user, accessToken: data.accessToken });
+            navigateByRole(data.user?.role);
+          })
+          .catch((err: any) => showToast(err?.response?.data?.message || "Google sign-in failed."))
+          .finally(() => setSocialLoading(false));
+      }
+    }
   }, []);
 
   const showToast = (msg: string) => {
@@ -50,29 +63,13 @@ const LoginPage: React.FC = () => {
   };
 
   const handleGoogleLogin = () => {
-    const google = (window as any).google;
-    if (!google?.accounts?.oauth2) { showToast("Google Sign-In is loading, please try again."); return; }
-    setSocialLoading(true);
-    const client2 = google.accounts.oauth2.initTokenClient({
+    const params = new URLSearchParams({
       client_id: GOOGLE_CLIENT_ID,
+      redirect_uri: window.location.origin + "/login",
+      response_type: "token",
       scope: "openid profile email",
-      callback: async (response: any) => {
-        if (!response.access_token) { setSocialLoading(false); showToast("Google sign-in cancelled."); return; }
-        try {
-          const { data } = await client.post("/auth/google", { access_token: response.access_token });
-          localStorage.setItem("accessToken", data.accessToken);
-          localStorage.setItem("refreshToken", data.refreshToken);
-          useAuthStore.setState({ user: data.user, accessToken: data.accessToken });
-          navigateByRole(data.user?.role);
-        } catch (err: any) {
-          showToast(err?.response?.data?.message || "Google sign-in failed. Please try again.");
-        } finally {
-          setSocialLoading(false);
-        }
-      },
-      error_callback: () => { setSocialLoading(false); showToast("Google sign-in cancelled."); },
     });
-    client2.requestAccessToken();
+    window.location.href = `https://accounts.google.com/o/oauth2/v2/auth?${params}`;
   };
 
   return (
