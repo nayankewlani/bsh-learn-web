@@ -16,6 +16,25 @@ interface ProgramAccess {
   expiresAt: string | null;
 }
 
+interface ConsultBooking {
+  _id: string;
+  trainerName: string;
+  trainerId?: { name: string } | string;
+  sessions: number;
+  durationMins: number;
+  totalPaise: number;
+  status: string;
+  createdAt: string;
+  clientNote?: string;
+  preferredTime?: string;
+  liveClassId?: {
+    scheduledAt?: string;
+    platform?: string;
+    zoomLink?: string;
+    status?: string;
+  } | null;
+}
+
 const fmtDate = (d: string | null) => {
   if (!d) return "Lifetime";
   return new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
@@ -34,12 +53,14 @@ const StudentDashboard: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [programs, setPrograms] = useState<ProgramAccess[]>([]);
+  const [sessions, setSessions] = useState<ConsultBooking[]>([]);
 
   useEffect(() => {
     setLoading(true);
     Promise.all([
       fetchMyCourses(),
       client.get("/my-programs").then(r => setPrograms(r.data.programs || [])).catch(() => {}),
+      client.get("/consultation-bookings/for-client").then(r => setSessions(r.data.bookings || [])).catch(() => {}),
     ])
       .catch(() => setError("Failed to load your courses. Please refresh."))
       .finally(() => setLoading(false));
@@ -85,6 +106,7 @@ const StudentDashboard: React.FC = () => {
             { label: "Enrolled", value: enrolledCourses.length, icon: "📚", color: t.accent },
             { label: "In Progress", value: inProgress.length, icon: "⏳", color: "#f59e0b" },
             { label: "Completed", value: completed.length, icon: "✅", color: "#4ade80" },
+            { label: "1:1 Sessions", value: sessions.length, icon: "🧑‍💼", color: "#67e8f9" },
           ].map((stat) => (
             <div key={stat.label} style={{ background: t.bgCard, border: `1px solid ${t.border}`, borderRadius: 16, padding: "20px 20px" }}>
               <div style={{ fontSize: 28, marginBottom: 8 }}>{stat.icon}</div>
@@ -160,7 +182,60 @@ const StudentDashboard: React.FC = () => {
           </section>
         )}
 
-        {enrolledCourses.length === 0 && programs.length === 0 && (
+        {/* ── My 1:1 Sessions ── */}
+        {sessions.length > 0 && (
+          <section style={{ marginBottom: 40 }}>
+            <h2 style={{ fontSize: 20, fontWeight: 800, color: t.textPrimary, marginBottom: 20 }}>My 1:1 Sessions</h2>
+            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              {sessions.map(b => {
+                const trainerLabel = typeof b.trainerId === "object" && b.trainerId?.name ? b.trainerId.name : b.trainerName;
+                const amountRs = (b.totalPaise / 100).toLocaleString("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
+                const scheduledAt = b.liveClassId?.scheduledAt;
+                const statusColor = b.status === "completed" ? "#4ade80" : b.status === "scheduled" ? "#a78bfa" : "#67e8f9";
+                const statusLabel = b.status === "completed" ? "✓ Completed" : b.status === "scheduled" ? "📅 Scheduled" : "✓ Paid";
+                return (
+                  <div key={b._id} style={{ background: t.bgCard, border: `1px solid ${t.border}`, borderRadius: 14, padding: "16px 20px", display: "flex", flexWrap: "wrap", gap: 16, alignItems: "center" }}>
+                    <div style={{ flex: "1 1 200px" }}>
+                      <div style={{ fontWeight: 700, fontSize: 15, color: t.textPrimary }}>{trainerLabel}</div>
+                      <div style={{ fontSize: 13, color: t.textSecond, marginTop: 2 }}>
+                        {b.sessions} session{b.sessions > 1 ? "s" : ""} · {b.durationMins} min each
+                      </div>
+                      {b.clientNote && <div style={{ fontSize: 12, color: t.textSecond, marginTop: 4, fontStyle: "italic" }}>"{b.clientNote}"</div>}
+                    </div>
+                    <div style={{ display: "flex", gap: 24, flexWrap: "wrap", alignItems: "center" }}>
+                      <div style={{ textAlign: "center" }}>
+                        <div style={{ fontSize: 18, fontWeight: 900, color: t.accent }}>{amountRs}</div>
+                        <div style={{ fontSize: 11, color: t.textSecond }}>Amount Paid</div>
+                      </div>
+                      {scheduledAt && (
+                        <div style={{ textAlign: "center" }}>
+                          <div style={{ fontSize: 13, fontWeight: 700, color: t.textPrimary }}>{new Date(scheduledAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</div>
+                          <div style={{ fontSize: 11, color: t.textSecond }}>{new Date(scheduledAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}</div>
+                          <div style={{ fontSize: 10, color: t.textSecond }}>Session Date</div>
+                        </div>
+                      )}
+                      {b.liveClassId?.platform === "zoom" && b.liveClassId?.zoomLink && (
+                        <a href={b.liveClassId.zoomLink} target="_blank" rel="noopener noreferrer"
+                          style={{ fontSize: 12, fontWeight: 700, color: "#818cf8", textDecoration: "underline" }}>
+                          Join Zoom
+                        </a>
+                      )}
+                      <div>
+                        <span style={{ fontSize: 12, fontWeight: 700, color: statusColor, background: statusColor + "22", padding: "4px 12px", borderRadius: 20 }}>{statusLabel}</span>
+                      </div>
+                      <div style={{ textAlign: "center" }}>
+                        <div style={{ fontSize: 12, color: t.textSecond }}>{fmtDate(b.createdAt)}</div>
+                        <div style={{ fontSize: 10, color: t.textSecond }}>Booked On</div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {enrolledCourses.length === 0 && programs.length === 0 && sessions.length === 0 && (
           <div style={{ textAlign: "center", padding: "80px 20px" }}>
             <div style={{ fontSize: 64, marginBottom: 16 }}>🎓</div>
             <h2 style={{ color: t.textPrimary, marginBottom: 8 }}>No courses yet</h2>
