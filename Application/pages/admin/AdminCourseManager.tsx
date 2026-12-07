@@ -429,6 +429,7 @@ const DetailsTab: React.FC<{ item: Item; onUpdate: (c: Item) => void; flash: (m:
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || 'Upload failed');
       set('thumbnail', data.url);
+      if (data.gcsWarning) flash(`⚠ ${data.gcsError}`, false);
     } catch (err: any) {
       flash(err.message || 'Image upload failed', true);
     } finally {
@@ -693,6 +694,7 @@ const CreateProgramPanel: React.FC<{ onClose: () => void; onCreated: (p: Item) =
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || 'Upload failed');
       set('thumbnail', data.url);
+      if (data.gcsWarning) flash(`⚠ ${data.gcsError}`, false);
     } catch (err: any) {
       flash(err.message || 'Image upload failed', true);
     } finally {
@@ -1132,8 +1134,9 @@ const CreateCoursePanel: React.FC<{ onClose: () => void; onCreated: (c: Item) =>
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || 'Upload failed');
       set('thumbnail', data.url);
+      if (data.gcsWarning) flash(`⚠ ${data.gcsError}`, false);
     } catch (err: any) {
-      alert(err.message || 'Image upload failed');
+      flash(err.message || 'Image upload failed', true);
     } finally {
       setUploadingThumb(false);
       e.target.value = '';
