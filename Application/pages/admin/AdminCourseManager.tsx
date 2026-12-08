@@ -60,9 +60,8 @@ const S = {
   pill: (c: string, bg: string) => ({ background: bg, color: c, fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 10 } as React.CSSProperties),
 };
 
-// API base for a given item
-const api = (item: Item) =>
-  item._type === 'program' ? `/admin-courses/programs/${item._id}` : `/admin-courses/${item._id}`;
+// API base for a given item — programs are now Course docs, same route
+const api = (item: Item) => `/admin-courses/${item._id}`;
 
 // ─── ChipInput ────────────────────────────────────────────────────────────────
 
@@ -296,16 +295,15 @@ const ManagementDrawer: React.FC<DrawerProps> = ({ item, onClose, onUpdate, onDe
   const [deleting, setDeleting] = useState(false);
   const isProgram = item._type === 'program';
 
-  const isPaused = isProgram ? !item.isActive : !item.isPublished;
+  const isPaused = !item.isPublished;
 
   const togglePause = async () => {
     setPausing(true);
     try {
-      const field = isProgram ? 'isActive' : 'isPublished';
-      const next  = isPaused; // toggling: if paused, next=true (resume); if live, next=false (pause)
-      const { data } = await client.patch(api(item), { [field]: next });
+      const next = isPaused; // toggling: if paused → true (resume); if live → false (pause)
+      const { data } = await client.patch(api(item), { isPublished: next });
       onUpdate({ ...item, ...(data.program ?? data.course) });
-      flash(next ? (isProgram ? 'Program activated!' : 'Course published!') : (isProgram ? 'Program hidden from students.' : 'Course paused (unpublished).'));
+      flash(next ? (isProgram ? 'Program published!' : 'Course published!') : (isProgram ? 'Program hidden from students.' : 'Course paused (unpublished).'));
     } catch (err: any) { flash(err.response?.data?.message || 'Failed', true); }
     finally { setPausing(false); }
   };
@@ -406,7 +404,7 @@ const DetailsTab: React.FC<{ item: Item; onUpdate: (c: Item) => void; flash: (m:
     // Program-specific
     programType: item.programType || 'certification',
     duration: item.duration || '',
-    isActive: item.isActive ?? true,
+    isActive: item.isPublished ?? true, // isActive is UI alias for isPublished on program-courses
     educatorEmail: (item.educator as any)?.email || '',
   });
   const [tags, setTags] = useState(item.tags || []);
@@ -447,18 +445,16 @@ const DetailsTab: React.FC<{ item: Item; onUpdate: (c: Item) => void; flash: (m:
         price: Math.round(parseFloat(form.price || '0') * 100),
         discountPrice: form.discountPrice ? Math.round(parseFloat(form.discountPrice) * 100) : undefined,
       };
+      payload.language = form.language; payload.level = form.level;
+      payload.tags = tags; payload.requirements = requirements; payload.objectives = objectives;
       if (!isProgram) {
         payload.category = form.category; payload.subcategory = form.subcategory || undefined;
-        payload.language = form.language; payload.level = form.level;
         payload.isPublished = form.isPublished; payload.isFeatured = form.isFeatured;
         payload.globalStartDate = form.globalStartDate || undefined;
-        payload.tags = tags; payload.requirements = requirements; payload.objectives = objectives;
       } else {
-        payload.language = form.language; payload.level = form.level;
         payload.programType = form.programType; payload.duration = form.duration || undefined;
-        payload.isActive = form.isActive;
-        payload.tags = tags; payload.features = features;
-        payload.requirements = requirements; payload.objectives = objectives;
+        payload.isPublished = form.isActive; // programs use isPublished (isActive is the form field alias)
+        payload.features = features;
         if (form.educatorEmail !== undefined) payload.educatorEmail = form.educatorEmail || '';
       }
       const { data } = await client.patch(api(item), payload);
@@ -724,18 +720,22 @@ const CreateProgramPanel: React.FC<{ onClose: () => void; onCreated: (p: Item) =
   const create = async () => {
     setCreating(true);
     try {
-      const { data } = await client.post('/admin-courses/programs', {
-        ...form,
+      const { data } = await client.post('/admin-courses', {
+        title: form.title, description: form.description,
+        programId: form.programId, programType: form.programType,
+        duration: form.duration || undefined,
+        language: form.language, level: form.level,
+        isPublished: form.isActive,
         price:        Math.round(parseFloat(form.price || '0') * 100),
         discountPrice: form.discountPrice ? Math.round(parseFloat(form.discountPrice) * 100) : undefined,
+        thumbnail: form.thumbnail || '', previewVideoUrl: form.previewVideoUrl || undefined,
         tags, features, objectives, requirements,
-        ghlCustomHeaders: ghlHeaders.filter(h => h.key && h.value),
-        initialBatchName:       form.initialBatchName || undefined,
-        initialBatchStartDate:  form.initialBatchStartDate || undefined,
-        initialBatchMaxStudents: form.initialBatchMaxStudents ? parseInt(form.initialBatchMaxStudents) : undefined,
+        showcaseWork: form.showcaseWork, showcaseVideoUrl: form.showcaseVideoUrl || undefined,
+        showcaseTitle: form.showcaseTitle || undefined, showcaseImageUrl: form.showcaseImageUrl || undefined,
         educatorEmail: form.educatorEmail || undefined,
+        category: 'Program',
       });
-      onCreated(data.program);
+      onCreated(data.course);
     } catch (err: any) { flash(err.response?.data?.message || 'Failed to create program', true); }
     finally { setCreating(false); }
   };
