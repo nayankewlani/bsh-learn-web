@@ -41,6 +41,7 @@ import AdminPermissions  from "./pages/admin/AdminPermissions";
 import AdminPayouts      from "./pages/admin/AdminPayouts";
 import AdminEducatorApplications from "./pages/admin/AdminEducatorApplications";
 import AdminCourseManager from "./pages/admin/AdminCourseManager";
+import AdminStoreManager  from "./pages/admin/AdminStoreManager";
 import AdminReports       from "./pages/admin/AdminReports";
 import AdminHomeClasses   from "./pages/admin/AdminHomeClasses";
 import AdminBulkEnroll    from "./pages/admin/AdminBulkEnroll";
@@ -130,6 +131,7 @@ const AppRouter: React.FC = () => (
           <Route path="payouts"                element={<AdminPayouts />} />
           <Route path="educator-applications"  element={<AdminEducatorApplications />} />
           <Route path="course-manager"          element={<AdminCourseManager />} />
+          <Route path="store-manager"           element={<AdminStoreManager />} />
           <Route path="bulk-enroll"             element={<AdminBulkEnroll />} />
           <Route path="program-posts"           element={<AdminProgramPosts />} />
           <Route path="home-classes"            element={<AdminHomeClasses />} />

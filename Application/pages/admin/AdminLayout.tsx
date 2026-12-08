@@ -8,6 +8,7 @@ const NAV = [
   { to: '/admin/students',         label: 'Students' },
   { to: '/admin/trainers',         label: 'Trainers' },
   { to: '/admin/course-manager',   label: 'Course Manager' },
+  { to: '/admin/store-manager',    label: 'Store Manager' },
   { to: '/admin/bulk-enroll',      label: 'Bulk Enroll' },
   { to: '/admin/program-posts',   label: 'Program Posts' },
   { to: '/admin/media-library',   label: 'Media Library' },
@@ -31,6 +32,7 @@ const TITLES: Record<string, string> = {
   '/admin/students':         'Students',
   '/admin/trainers':         'Trainers',
   '/admin/course-manager':   'Course Manager',
+  '/admin/store-manager':    'Store Manager',
   '/admin/bulk-enroll':      'Bulk Enroll',
   '/admin/program-posts':   'Program Posts',
   '/admin/media-library':   'Media Library',
@@ -51,7 +53,7 @@ const TITLES: Record<string, string> = {
 
 const ICONS: Record<string, string> = {
   'Overview': '▣', 'Students': '👥', 'Trainers': '🎓', 'Courses': '📚',
-  'Course Manager': '⚙️', 'Bulk Enroll': '📥', 'Program Posts': '📢', 'Media Library': '🎬', 'Hero Banners': '🎥', 'Starting Soon': '📅', 'Home Free Classes': '🎬', 'Live Classes': '📡', 'Sessions & Calls': '📋',
+  'Course Manager': '⚙️', 'Store Manager': '🛍️', 'Bulk Enroll': '📥', 'Program Posts': '📢', 'Media Library': '🎬', 'Hero Banners': '🎥', 'Starting Soon': '📅', 'Home Free Classes': '🎬', 'Live Classes': '📡', 'Sessions & Calls': '📋',
   'Educator Applications': '🎓', 'Educator Memberships': '🏅', 'Transactions': '₹', 'Trainer Payouts': '💸', 'Permissions': '🔐', 'Reports': '📊', 'Chat Viewer': '💬', 'Broadcast': '📣',
 };
 
