@@ -19,7 +19,7 @@ const AdminSessions: React.FC = () => {
   const [sel, setSel]                 = useState<AdminSession | null>(null);
   const [form, setForm]               = useState({ status: '', adminNotes: '', scheduledAt: '' });
   const [saving, setSaving]           = useState(false);
-  const [mainTab, setMainTab]         = useState<'consultations' | 'bookings' | 'permissions' | 'applications' | 'discounts'>('consultations');
+  const [mainTab, setMainTab]         = useState<'consultations' | 'bookings' | 'permissions' | 'applications' | 'discounts' | 'backoffice'>('consultations');
   const [bookings, setBookings]       = useState<any[]>([]);
   const [permissions, setPermissions] = useState<any[]>([]);
   const [bookingFilter, setBookingFilter] = useState('all');
@@ -27,6 +27,22 @@ const AdminSessions: React.FC = () => {
   const [appFilter, setAppFilter]         = useState<string>('all');
   const [appActionId, setAppActionId]     = useState<string | null>(null);
   const [appNote, setAppNote]             = useState<Record<string, string>>({});
+
+  // Back office state
+  const [boEntries, setBoEntries]           = useState<any[]>([]);
+  const [boTrainerQ, setBoTrainerQ]         = useState('');
+  const [boTrainerId, setBoTrainerId]       = useState('');
+  const [boTrainerResults, setBoTrainerResults] = useState<any[]>([]);
+  const [boClientName, setBoClientName]     = useState('');
+  const [boDescription, setBoDescription]  = useState('');
+  const [boAmount, setBoAmount]             = useState('');
+  const [boShare, setBoShare]               = useState('');
+  const [boSource, setBoSource]             = useState<'cash'|'bank_transfer'|'upi'|'other'>('cash');
+  const [boDate, setBoDate]                 = useState('');
+  const [boNote, setBoNote]                 = useState('');
+  const [boStatus, setBoStatus]             = useState<'paid'|'pending'>('paid');
+  const [boSaving, setBoSaving]             = useState(false);
+  const [completingBookingId, setCompletingBookingId] = useState<string | null>(null);
 
   // Discounts state
   const [discounts, setDiscounts]       = useState<any[]>([]);
@@ -69,6 +85,71 @@ const AdminSessions: React.FC = () => {
     client.get('/admin/session-discounts').then(r => setDiscounts(r.data.discounts || [])).catch(() => {});
   };
 
+  const loadBoEntries = () => {
+    client.get('/admin/back-office-entries').then(r => setBoEntries(r.data.entries || [])).catch(() => {});
+  };
+
+  const searchBoTrainer = async (q: string) => {
+    if (q.length < 2) { setBoTrainerResults([]); return; }
+    try {
+      const r = await client.get(`/admin/user-search?q=${encodeURIComponent(q)}`);
+      setBoTrainerResults(r.data.users || []);
+    } catch {}
+  };
+
+  const createBoEntry = async () => {
+    if (!boTrainerId || !boDescription || !boAmount || !boShare) {
+      alert('Select trainer, enter description, amount and trainer share');
+      return;
+    }
+    setBoSaving(true);
+    try {
+      await client.post('/admin/back-office-entries', {
+        trainerId: boTrainerId,
+        clientName: boClientName,
+        description: boDescription,
+        amountPaise: Math.round(Number(boAmount) * 100),
+        trainerSharePaise: Math.round(Number(boShare) * 100),
+        source: boSource,
+        date: boDate || undefined,
+        adminNote: boNote,
+        status: boStatus,
+      });
+      setBoTrainerId(''); setBoTrainerQ(''); setBoClientName('');
+      setBoDescription(''); setBoAmount(''); setBoShare('');
+      setBoDate(''); setBoNote('');
+      loadBoEntries();
+      alert('Back office entry created!');
+    } catch (err: any) {
+      alert(err.response?.data?.message || 'Failed');
+    } finally {
+      setBoSaving(false);
+    }
+  };
+
+  const deleteBoEntry = async (id: string) => {
+    if (!confirm('Delete this entry?')) return;
+    try {
+      await client.delete(`/admin/back-office-entries/${id}`);
+      loadBoEntries();
+    } catch (err: any) {
+      alert(err.response?.data?.message || 'Failed');
+    }
+  };
+
+  const markBookingCompleted = async (id: string) => {
+    if (!confirm('Mark this session as completed?')) return;
+    setCompletingBookingId(id);
+    try {
+      await client.patch(`/admin/session-bookings/${id}/complete`);
+      loadBookings();
+    } catch (err: any) {
+      alert(err.response?.data?.message || 'Failed');
+    } finally {
+      setCompletingBookingId(null);
+    }
+  };
+
   const searchUsers = async (q: string, role: 'trainer' | 'user') => {
     if (q.length < 2) { role === 'trainer' ? setDiscTrainerResults([]) : setDiscUserResults([]); return; }
     try {
@@ -102,7 +183,7 @@ const AdminSessions: React.FC = () => {
     catch (err: any) { alert(err.response?.data?.message || 'Failed'); }
   };
 
-  useEffect(() => { load(); loadBookings(); loadPermissions(); loadApplications(); loadDiscounts(); }, []);
+  useEffect(() => { load(); loadBookings(); loadPermissions(); loadApplications(); loadDiscounts(); loadBoEntries(); }, []);
 
   const openModal = (s: AdminSession) => {
     setSel(s);
@@ -195,6 +276,7 @@ const AdminSessions: React.FC = () => {
           { key: 'bookings',      label: `1:1 Bookings${pendingBookings > 0 ? ` (${pendingBookings} pending)` : ` (${bookings.length})`}` },
           { key: 'permissions',   label: `Live Permissions${pendingPermissions > 0 ? ` (${pendingPermissions} pending)` : ''}` },
           { key: 'discounts',     label: `🏷️ Session Discounts (${discounts.length})` },
+          { key: 'backoffice',    label: `📋 Back Office (${boEntries.length})` },
         ] as const).map(tab => (
           <button key={tab.key} onClick={() => setMainTab(tab.key)}
             style={{ padding: '8px 18px', borderRadius: 20, border: `1.5px solid ${mainTab === tab.key ? '#FF1E56' : '#e5e7eb'}`, background: mainTab === tab.key ? 'rgba(255,30,86,0.1)' : 'transparent', color: mainTab === tab.key ? '#FF1E56' : '#6b7280', fontWeight: mainTab === tab.key ? 700 : 500, fontSize: 13, cursor: 'pointer' }}>
@@ -376,6 +458,18 @@ const AdminSessions: React.FC = () => {
                       <button onClick={() => rejectBooking(b._id)}
                         style={{ padding: '9px 18px', background: 'rgba(239,68,68,0.08)', color: '#dc2626', border: '1px solid rgba(239,68,68,0.2)', borderRadius: 8, fontWeight: 600, fontSize: 13, cursor: 'pointer' }}>
                         Reject
+                      </button>
+                      <button onClick={() => markBookingCompleted(b._id)} disabled={completingBookingId === b._id}
+                        style={{ padding: '9px 18px', background: 'rgba(22,163,74,0.08)', color: '#16a34a', border: '1px solid rgba(22,163,74,0.3)', borderRadius: 8, fontWeight: 600, fontSize: 13, cursor: 'pointer' }}>
+                        {completingBookingId === b._id ? '…' : '✓ Mark Completed'}
+                      </button>
+                    </div>
+                  )}
+                  {(b.status === 'admin_approved' || b.status === 'live') && (
+                    <div style={{ marginTop: 8 }}>
+                      <button onClick={() => markBookingCompleted(b._id)} disabled={completingBookingId === b._id}
+                        style={{ padding: '9px 20px', background: '#16a34a', color: '#fff', border: 'none', borderRadius: 8, fontWeight: 700, fontSize: 13, cursor: 'pointer' }}>
+                        {completingBookingId === b._id ? 'Marking…' : '✓ Mark as Completed'}
                       </button>
                     </div>
                   )}
@@ -594,6 +688,164 @@ const AdminSessions: React.FC = () => {
                   </div>
                 );
               })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ── BACK OFFICE ENTRIES TAB ── */}
+      {mainTab === 'backoffice' && (
+        <div>
+          <p style={{ color: '#6b7280', fontSize: 14, marginBottom: 20 }}>
+            Record sessions or payments received outside the normal booking flow (e.g. cash, bank transfer). These entries appear in the trainer's dashboard earnings.
+          </p>
+
+          {/* Create form */}
+          <div style={{ background: '#fff', border: '1px solid #e5e7eb', borderRadius: 14, padding: 20, marginBottom: 24 }}>
+            <div style={{ fontWeight: 700, fontSize: 15, color: '#111', marginBottom: 16 }}>Add Back Office Entry</div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
+
+              {/* Trainer picker */}
+              <div style={{ position: 'relative' }}>
+                <label style={{ fontSize: 12, fontWeight: 600, color: '#374151', display: 'block', marginBottom: 4 }}>Trainer *</label>
+                {boTrainerQ && boTrainerId ? (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'rgba(255,30,86,0.07)', border: '1.5px solid #FF1E56', borderRadius: 8, padding: '8px 12px' }}>
+                    <span style={{ fontSize: 13, color: '#111', fontWeight: 600, flex: 1 }}>{boTrainerQ}</span>
+                    <button onClick={() => { setBoTrainerId(''); setBoTrainerQ(''); }} style={{ background: 'none', border: 'none', color: '#6b7280', cursor: 'pointer', fontSize: 16, padding: 0 }}>×</button>
+                  </div>
+                ) : (
+                  <>
+                    <input value={boTrainerQ} onChange={e => { setBoTrainerQ(e.target.value); setBoTrainerId(''); searchBoTrainer(e.target.value); }}
+                      placeholder="Search trainer name or email…"
+                      style={{ width: '100%', padding: '8px 12px', border: '1px solid #d1d5db', borderRadius: 8, fontSize: 13, boxSizing: 'border-box' }} />
+                    {boTrainerResults.length > 0 && (
+                      <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 20, background: '#fff', border: '1px solid #e5e7eb', borderRadius: 8, boxShadow: '0 4px 16px rgba(0,0,0,0.12)', marginTop: 2 }}>
+                        {boTrainerResults.map((u: any) => (
+                          <button key={u._id} onClick={() => { setBoTrainerId(u._id); setBoTrainerQ(u.name + ' (' + u.email + ')'); setBoTrainerResults([]); }}
+                            style={{ width: '100%', padding: '10px 12px', background: 'none', border: 'none', borderBottom: '1px solid #f3f4f6', cursor: 'pointer', textAlign: 'left', fontSize: 13 }}>
+                            <strong>{u.name}</strong> <span style={{ color: '#6b7280' }}>{u.email}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+
+              {/* Client name */}
+              <div>
+                <label style={{ fontSize: 12, fontWeight: 600, color: '#374151', display: 'block', marginBottom: 4 }}>Client Name</label>
+                <input value={boClientName} onChange={e => setBoClientName(e.target.value)} placeholder="Who was the session with?"
+                  style={{ width: '100%', padding: '8px 12px', border: '1px solid #d1d5db', borderRadius: 8, fontSize: 13, boxSizing: 'border-box' }} />
+              </div>
+
+              {/* Description */}
+              <div style={{ gridColumn: '1 / -1' }}>
+                <label style={{ fontSize: 12, fontWeight: 600, color: '#374151', display: 'block', marginBottom: 4 }}>Description / Session Title *</label>
+                <input value={boDescription} onChange={e => setBoDescription(e.target.value)} placeholder="e.g. Kundli Reading — 60 min, Crystal Healing Session"
+                  style={{ width: '100%', padding: '8px 12px', border: '1px solid #d1d5db', borderRadius: 8, fontSize: 13, boxSizing: 'border-box' }} />
+              </div>
+
+              {/* Total amount */}
+              <div>
+                <label style={{ fontSize: 12, fontWeight: 600, color: '#374151', display: 'block', marginBottom: 4 }}>Total Amount Received (₹) *</label>
+                <input type="number" value={boAmount} onChange={e => { setBoAmount(e.target.value); setBoShare(e.target.value); }}
+                  placeholder="e.g. 2000"
+                  style={{ width: '100%', padding: '8px 12px', border: '1px solid #d1d5db', borderRadius: 8, fontSize: 13, boxSizing: 'border-box' }} />
+              </div>
+
+              {/* Trainer share */}
+              <div>
+                <label style={{ fontSize: 12, fontWeight: 600, color: '#374151', display: 'block', marginBottom: 4 }}>Trainer's Share (₹) *</label>
+                <input type="number" value={boShare} onChange={e => setBoShare(e.target.value)} placeholder="e.g. 1000"
+                  style={{ width: '100%', padding: '8px 12px', border: '1px solid #d1d5db', borderRadius: 8, fontSize: 13, boxSizing: 'border-box' }} />
+                {boAmount && boShare && Number(boAmount) > 0 && (
+                  <div style={{ fontSize: 11, color: '#6b7280', marginTop: 3 }}>
+                    BSH keeps: ₹{(Number(boAmount) - Number(boShare)).toLocaleString('en-IN')} · Trainer gets: ₹{Number(boShare).toLocaleString('en-IN')}
+                  </div>
+                )}
+              </div>
+
+              {/* Source */}
+              <div>
+                <label style={{ fontSize: 12, fontWeight: 600, color: '#374151', display: 'block', marginBottom: 4 }}>Payment Source</label>
+                <select value={boSource} onChange={e => setBoSource(e.target.value as any)}
+                  style={{ width: '100%', padding: '8px 12px', border: '1px solid #d1d5db', borderRadius: 8, fontSize: 13, background: '#fff', boxSizing: 'border-box' }}>
+                  <option value="cash">Cash</option>
+                  <option value="bank_transfer">Bank Transfer</option>
+                  <option value="upi">UPI</option>
+                  <option value="other">Other</option>
+                </select>
+              </div>
+
+              {/* Date */}
+              <div>
+                <label style={{ fontSize: 12, fontWeight: 600, color: '#374151', display: 'block', marginBottom: 4 }}>Session / Payment Date</label>
+                <input type="date" value={boDate} onChange={e => setBoDate(e.target.value)}
+                  style={{ width: '100%', padding: '8px 12px', border: '1px solid #d1d5db', borderRadius: 8, fontSize: 13, boxSizing: 'border-box' }} />
+              </div>
+
+              {/* Status */}
+              <div>
+                <label style={{ fontSize: 12, fontWeight: 600, color: '#374151', display: 'block', marginBottom: 4 }}>Status</label>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  {(['paid', 'pending'] as const).map(s => (
+                    <button key={s} onClick={() => setBoStatus(s)}
+                      style={{ flex: 1, padding: '8px', borderRadius: 8, border: `1.5px solid ${boStatus === s ? '#FF1E56' : '#d1d5db'}`, background: boStatus === s ? 'rgba(255,30,86,0.08)' : '#fff', color: boStatus === s ? '#FF1E56' : '#374151', fontWeight: boStatus === s ? 700 : 500, fontSize: 13, cursor: 'pointer' }}>
+                      {s === 'paid' ? '✅ Paid' : '⏳ Pending'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Admin note */}
+              <div style={{ gridColumn: '1 / -1' }}>
+                <label style={{ fontSize: 12, fontWeight: 600, color: '#374151', display: 'block', marginBottom: 4 }}>Admin Note (optional)</label>
+                <input value={boNote} onChange={e => setBoNote(e.target.value)} placeholder="Internal note…"
+                  style={{ width: '100%', padding: '8px 12px', border: '1px solid #d1d5db', borderRadius: 8, fontSize: 13, boxSizing: 'border-box' }} />
+              </div>
+            </div>
+
+            <button onClick={createBoEntry} disabled={boSaving}
+              style={{ marginTop: 16, padding: '10px 28px', background: boSaving ? '#9ca3af' : '#FF1E56', color: '#fff', border: 'none', borderRadius: 10, fontWeight: 700, fontSize: 14, cursor: boSaving ? 'not-allowed' : 'pointer' }}>
+              {boSaving ? 'Saving…' : '+ Add Entry'}
+            </button>
+          </div>
+
+          {/* Existing entries */}
+          <div style={{ fontWeight: 700, fontSize: 15, color: '#111', marginBottom: 12 }}>All Back Office Entries ({boEntries.length})</div>
+          {boEntries.length === 0 ? (
+            <div style={{ color: '#6b7280', textAlign: 'center', padding: '32px 0', fontSize: 14 }}>No entries yet</div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {boEntries.map((e: any) => (
+                <div key={e._id} style={{ background: '#fff', border: '1px solid #e5e7eb', borderRadius: 12, padding: '14px 18px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 }}>
+                  <div style={{ flex: 1, minWidth: 200 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                      <span style={{ fontWeight: 700, fontSize: 15, color: '#111' }}>{e.description}</span>
+                      <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 20,
+                        background: e.status === 'paid' ? 'rgba(22,163,74,0.1)' : 'rgba(245,158,11,0.1)',
+                        color: e.status === 'paid' ? '#16a34a' : '#d97706' }}>
+                        {e.status === 'paid' ? '✅ Paid' : '⏳ Pending'}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: 13, color: '#374151', marginBottom: 2 }}>
+                      <strong>Trainer:</strong> {e.trainer?.name} <span style={{ color: '#6b7280' }}>({e.trainer?.email})</span>
+                      {e.clientName && <span> · <strong>Client:</strong> {e.clientName}</span>}
+                    </div>
+                    <div style={{ fontSize: 12, color: '#6b7280' }}>
+                      Total: ₹{Math.round(e.amountPaise / 100).toLocaleString('en-IN')} · Trainer share: <strong style={{ color: '#FF1E56' }}>₹{Math.round(e.trainerSharePaise / 100).toLocaleString('en-IN')}</strong>
+                      {' · '}{e.source?.replace('_', ' ')}
+                      {e.date ? ` · ${new Date(e.date).toLocaleDateString('en-IN')}` : ''}
+                    </div>
+                    {e.adminNote && <div style={{ fontSize: 12, color: '#6b7280', marginTop: 3 }}>Note: {e.adminNote}</div>}
+                  </div>
+                  <button onClick={() => deleteBoEntry(e._id)}
+                    style={{ padding: '6px 14px', background: 'rgba(239,68,68,0.08)', color: '#dc2626', border: '1px solid rgba(239,68,68,0.2)', borderRadius: 8, fontWeight: 600, fontSize: 12, cursor: 'pointer' }}>
+                    Delete
+                  </button>
+                </div>
+              ))}
             </div>
           )}
         </div>
