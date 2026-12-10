@@ -43,10 +43,11 @@ const AdminPayouts: React.FC = () => {
   const [hasMore, setHasMore] = useState(false);
   const [search, setSearch] = useState("");
   const [payingId, setPayingId] = useState<string | null>(null);
-  const [noteModal, setNoteModal] = useState<{ id: string; trainerName: string; amount: number } | null>(null);
+  const [noteModal, setNoteModal] = useState<{ id: string; trainerName: string; amount: number; isBackOffice?: boolean } | null>(null);
   const [note, setNote] = useState("");
   const [backfilling, setBackfilling] = useState(false);
   const [backfillResult, setBackfillResult] = useState<string | null>(null);
+  const [boEntries, setBoEntries] = useState<any[]>([]);
 
   const load = async (status: "pending" | "paid", pg = 1) => {
     pg === 1 ? setLoading(true) : setLoadingMore(true);
@@ -65,7 +66,14 @@ const AdminPayouts: React.FC = () => {
     }
   };
 
-  useEffect(() => { setPayouts([]); setPage(1); setHasMore(false); load(tab, 1); }, [tab]);
+  const loadBoEntries = async () => {
+    try {
+      const { data } = await client.get("/admin/back-office-entries");
+      setBoEntries(data.entries || []);
+    } catch {}
+  };
+
+  useEffect(() => { setPayouts([]); setPage(1); setHasMore(false); load(tab, 1); loadBoEntries(); }, [tab]);
 
   const openPayModal = (p: Payout) => {
     setNote("");
@@ -76,9 +84,14 @@ const AdminPayouts: React.FC = () => {
     if (!noteModal) return;
     setPayingId(noteModal.id);
     try {
-      await client.post(`/admin/payouts/${noteModal.id}/pay`, { paymentNote: note });
+      if (noteModal.isBackOffice) {
+        await client.patch(`/admin/back-office-entries/${noteModal.id}/pay`, { paymentNote: note });
+        loadBoEntries();
+      } else {
+        await client.post(`/admin/payouts/${noteModal.id}/pay`, { paymentNote: note });
+        load(tab, 1);
+      }
       setNoteModal(null);
-      load(tab, 1);
     } catch {
       alert("Failed to mark as paid");
     } finally {
@@ -175,6 +188,45 @@ const AdminPayouts: React.FC = () => {
           URL.revokeObjectURL(url);
         }}>⬇ CSV</button>
       </div>
+
+      {/* Back office pending entries — shown in pending tab */}
+      {tab === "pending" && boEntries.filter(e => e.status === "pending").length > 0 && (
+        <div style={{ marginBottom: 20 }}>
+          <div style={{ fontSize: 13, fontWeight: 700, color: "#f59e0b", marginBottom: 10, display: "flex", alignItems: "center", gap: 6 }}>
+            📋 Back Office — Pending Trainer Payment ({boEntries.filter(e => e.status === "pending").length})
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            {boEntries.filter(e => e.status === "pending").filter(e =>
+              !search ||
+              e.trainer?.name?.toLowerCase().includes(search.toLowerCase()) ||
+              e.description?.toLowerCase().includes(search.toLowerCase())
+            ).map((e: any) => (
+              <div key={e._id} style={{ background: "#1A1A1A", border: "1.5px solid rgba(245,158,11,0.3)", borderRadius: 12, padding: "14px 18px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
+                <div style={{ flex: 1, minWidth: 200 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
+                    <span style={{ fontSize: 11, background: "rgba(245,158,11,0.15)", color: "#f59e0b", padding: "2px 7px", borderRadius: 10, fontWeight: 700 }}>📋 Back Office</span>
+                    <span style={{ color: "#f3f4f6", fontWeight: 700, fontSize: 14 }}>{e.description}</span>
+                  </div>
+                  <div style={{ fontSize: 13, color: "#9ca3af" }}>
+                    <strong style={{ color: "#FF6B8A" }}>{e.trainer?.name}</strong>
+                    {e.clientName ? ` · Client: ${e.clientName}` : ""}
+                    {" · "}{e.source?.replace("_", " ")}
+                    {e.date ? ` · ${new Date(e.date).toLocaleDateString("en-IN")}` : ""}
+                  </div>
+                  {e.adminNote && <div style={{ fontSize: 12, color: "#6b7280", marginTop: 2 }}>{e.adminNote}</div>}
+                </div>
+                <div style={{ textAlign: "right" }}>
+                  <div style={{ color: "#FF6B8A", fontWeight: 800, fontSize: 17 }}>{fmt(e.trainerSharePaise)}</div>
+                  <div style={{ color: "#6b7280", fontSize: 11 }}>to pay trainer</div>
+                </div>
+                <Button size="sm" onClick={() => { setNote(""); setNoteModal({ id: e._id, trainerName: e.trainer?.name, amount: e.trainerSharePaise, isBackOffice: true }); }} loading={payingId === e._id}>
+                  Pay Trainer
+                </Button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Table */}
       <div style={{ background: "#1A1A1A", border: "1px solid #2a2a2a", borderRadius: 16, overflow: "hidden" }}>

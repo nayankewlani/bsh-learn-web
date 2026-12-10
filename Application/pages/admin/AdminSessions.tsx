@@ -43,6 +43,8 @@ const AdminSessions: React.FC = () => {
   const [boStatus, setBoStatus]             = useState<'paid'|'pending'>('paid');
   const [boSaving, setBoSaving]             = useState(false);
   const [completingBookingId, setCompletingBookingId] = useState<string | null>(null);
+  const [editEntry, setEditEntry]           = useState<any | null>(null);
+  const [editSaving, setEditSaving]         = useState(false);
 
   // Discounts state
   const [discounts, setDiscounts]       = useState<any[]>([]);
@@ -134,6 +136,43 @@ const AdminSessions: React.FC = () => {
       loadBoEntries();
     } catch (err: any) {
       alert(err.response?.data?.message || 'Failed');
+    }
+  };
+
+  const openEditEntry = (e: any) => {
+    setEditEntry({
+      _id: e._id,
+      clientName: e.clientName || '',
+      description: e.description || '',
+      amountRs: String(Math.round(e.amountPaise / 100)),
+      shareRs: String(Math.round(e.trainerSharePaise / 100)),
+      source: e.source || 'cash',
+      date: e.date ? new Date(e.date).toISOString().slice(0, 10) : '',
+      adminNote: e.adminNote || '',
+      status: e.status || 'paid',
+    });
+  };
+
+  const saveEditEntry = async () => {
+    if (!editEntry) return;
+    setEditSaving(true);
+    try {
+      await client.put(`/admin/back-office-entries/${editEntry._id}`, {
+        clientName: editEntry.clientName,
+        description: editEntry.description,
+        amountPaise: Math.round(Number(editEntry.amountRs) * 100),
+        trainerSharePaise: Math.round(Number(editEntry.shareRs) * 100),
+        source: editEntry.source,
+        date: editEntry.date || undefined,
+        adminNote: editEntry.adminNote,
+        status: editEntry.status,
+      });
+      setEditEntry(null);
+      loadBoEntries();
+    } catch (err: any) {
+      alert(err.response?.data?.message || 'Failed to save');
+    } finally {
+      setEditSaving(false);
     }
   };
 
@@ -840,10 +879,16 @@ const AdminSessions: React.FC = () => {
                     </div>
                     {e.adminNote && <div style={{ fontSize: 12, color: '#6b7280', marginTop: 3 }}>Note: {e.adminNote}</div>}
                   </div>
-                  <button onClick={() => deleteBoEntry(e._id)}
-                    style={{ padding: '6px 14px', background: 'rgba(239,68,68,0.08)', color: '#dc2626', border: '1px solid rgba(239,68,68,0.2)', borderRadius: 8, fontWeight: 600, fontSize: 12, cursor: 'pointer' }}>
-                    Delete
-                  </button>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button onClick={() => openEditEntry(e)}
+                      style={{ padding: '6px 14px', background: 'rgba(59,130,246,0.08)', color: '#3b82f6', border: '1px solid rgba(59,130,246,0.2)', borderRadius: 8, fontWeight: 600, fontSize: 12, cursor: 'pointer' }}>
+                      Edit
+                    </button>
+                    <button onClick={() => deleteBoEntry(e._id)}
+                      style={{ padding: '6px 14px', background: 'rgba(239,68,68,0.08)', color: '#dc2626', border: '1px solid rgba(239,68,68,0.2)', borderRadius: 8, fontWeight: 600, fontSize: 12, cursor: 'pointer' }}>
+                      Delete
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -994,6 +1039,76 @@ const AdminSessions: React.FC = () => {
         document.body
       )}
       </>)}
+
+      {/* ── BACK OFFICE EDIT MODAL ── */}
+      {editEntry && ReactDOM.createPortal(
+        <div className="adm-overlay" onClick={e => e.target === e.currentTarget && setEditEntry(null)}>
+          <div className="adm-modal" style={{ maxWidth: 520 }}>
+            <div className="adm-modal-hd">
+              <h3>Edit Back Office Entry</h3>
+              <button className="adm-modal-x" onClick={() => setEditEntry(null)}>×</button>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <div style={{ gridColumn: '1 / -1' }}>
+                <div className="adm-fg">
+                  <label>Description / Session Title *</label>
+                  <input value={editEntry.description} onChange={e => setEditEntry({ ...editEntry, description: e.target.value })} placeholder="e.g. Kundli Reading — 60 min" />
+                </div>
+              </div>
+              <div className="adm-fg">
+                <label>Client Name</label>
+                <input value={editEntry.clientName} onChange={e => setEditEntry({ ...editEntry, clientName: e.target.value })} placeholder="Who was the session with?" />
+              </div>
+              <div className="adm-fg">
+                <label>Payment Source</label>
+                <select value={editEntry.source} onChange={e => setEditEntry({ ...editEntry, source: e.target.value })}>
+                  <option value="cash">Cash</option>
+                  <option value="bank_transfer">Bank Transfer</option>
+                  <option value="upi">UPI</option>
+                  <option value="other">Other</option>
+                </select>
+              </div>
+              <div className="adm-fg">
+                <label>Total Amount Received (₹) *</label>
+                <input type="number" value={editEntry.amountRs} onChange={e => setEditEntry({ ...editEntry, amountRs: e.target.value })} placeholder="e.g. 2000" />
+              </div>
+              <div className="adm-fg">
+                <label>Trainer's Share (₹) *</label>
+                <input type="number" value={editEntry.shareRs} onChange={e => setEditEntry({ ...editEntry, shareRs: e.target.value })} placeholder="e.g. 1000" />
+                {editEntry.amountRs && editEntry.shareRs && (
+                  <div style={{ fontSize: 11, color: '#6b7280', marginTop: 3 }}>
+                    BSH keeps: ₹{(Number(editEntry.amountRs) - Number(editEntry.shareRs)).toLocaleString('en-IN')}
+                  </div>
+                )}
+              </div>
+              <div className="adm-fg">
+                <label>Date</label>
+                <input type="date" value={editEntry.date} onChange={e => setEditEntry({ ...editEntry, date: e.target.value })} />
+              </div>
+              <div className="adm-fg">
+                <label>Status</label>
+                <select value={editEntry.status} onChange={e => setEditEntry({ ...editEntry, status: e.target.value })}>
+                  <option value="paid">✅ Paid (trainer received)</option>
+                  <option value="pending">⏳ Pending (yet to pay trainer)</option>
+                </select>
+              </div>
+              <div style={{ gridColumn: '1 / -1' }}>
+                <div className="adm-fg">
+                  <label>Admin Note</label>
+                  <textarea value={editEntry.adminNote} onChange={e => setEditEntry({ ...editEntry, adminNote: e.target.value })} placeholder="Internal note…" rows={2} />
+                </div>
+              </div>
+            </div>
+
+            <div className="adm-modal-actions">
+              <button className="adm-btn adm-btn-ghost" onClick={() => setEditEntry(null)}>Cancel</button>
+              <button className="adm-btn adm-btn-primary" onClick={saveEditEntry} disabled={editSaving}>{editSaving ? 'Saving…' : 'Save Changes'}</button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
     </>
   );
 };
