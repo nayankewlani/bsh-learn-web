@@ -52,6 +52,7 @@ import AdminChat             from "./pages/admin/AdminChat";
 import AdminBroadcast               from "./pages/admin/AdminBroadcast";
 import AdminMediaLibrary            from "./pages/admin/AdminMediaLibrary";
 import AdminEducatorMembership      from "./pages/admin/AdminEducatorMembership";
+import AdminHealingTools            from "./pages/admin/AdminHealingTools";
 
 const Layout: React.FC = () => (
   <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
@@ -141,6 +142,7 @@ const AppRouter: React.FC = () => (
           <Route path="broadcast"               element={<AdminBroadcast />} />
           <Route path="media-library"           element={<AdminMediaLibrary />} />
           <Route path="educator-membership"     element={<AdminEducatorMembership />} />
+          <Route path="healing-tools"           element={<AdminHealingTools />} />
           <Route path="reports"                 element={<AdminReports />} />
         </Route>
       </Route>
