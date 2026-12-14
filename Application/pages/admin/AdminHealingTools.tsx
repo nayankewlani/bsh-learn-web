@@ -1,5 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import client from '../../api/client';
+
+const API_BASE = (client.defaults.baseURL ?? '').replace('/api', '');
 
 interface HealingTool {
   _id: string;
@@ -28,6 +30,13 @@ const EMPTY: Omit<HealingTool, '_id'> = {
   interactive: '', scripts: [], thumbnail: '', isActive: true, order: 0,
 };
 
+const FEATURED_TILES = [
+  { name: 'Healing Exercises', key: 'healing-exercises' },
+  { name: 'Sound Healing',     key: 'sound-healing' },
+  { name: 'Angel Guidance',    key: 'angel-guidance' },
+  { name: 'Candle Healing',    key: 'candle-healing' },
+];
+
 const AdminHealingTools: React.FC = () => {
   const [tools, setTools]       = useState<HealingTool[]>([]);
   const [loading, setLoading]   = useState(true);
@@ -41,6 +50,8 @@ const AdminHealingTools: React.FC = () => {
   const [seeding, setSeeding]   = useState(false);
   const [err, setErr]           = useState('');
   const [tab, setTab]           = useState<'info'|'scripts'>('info');
+  const [uploading, setUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const load = async () => {
     setLoading(true);
@@ -129,6 +140,22 @@ const AdminHealingTools: React.FC = () => {
     setSeeding(false);
   };
 
+  const handleUploadImage = async (file: File) => {
+    setUploading(true);
+    try {
+      const fd = new FormData();
+      fd.append('image', file);
+      const { data } = await client.post('/healing-tools/admin/upload-thumbnail', fd, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      setForm(f => ({ ...f, thumbnail: `${API_BASE}${data.url}` }));
+    } catch { setErr('Image upload failed'); }
+    setUploading(false);
+  };
+
+  const thumbUrl = (tool: HealingTool) =>
+    tool.thumbnail ? tool.thumbnail : '';
+
   const typeColor: Record<string, string> = {
     INTERACTIVE: '#3b82f6', GUIDED: '#10b981', TIMER: '#f59e0b',
     AUDIO: '#8b5cf6', HYPNOSIS: '#ec4899',
@@ -155,6 +182,62 @@ const AdminHealingTools: React.FC = () => {
             style={{ padding:'9px 18px', borderRadius:8, border:'none', background:'#4b2e24', color:'#fff', fontWeight:600, cursor:'pointer', fontSize:13 }}>
             + Add Tool
           </button>
+        </div>
+      </div>
+
+      {/* Featured Home Tiles */}
+      <div style={{ marginBottom:24 }}>
+        <h3 style={{ margin:'0 0 12px', fontSize:15, fontWeight:700, color:'#374151' }}>📱 Home Screen Tiles</h3>
+        <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill, minmax(180px, 1fr))', gap:14 }}>
+          {FEATURED_TILES.map(tile => {
+            const tool = tools.find(t => t.title.toLowerCase() === tile.name.toLowerCase());
+            return (
+              <div key={tile.key} style={{ borderRadius:12, border:'1.5px solid #e2e8f0', overflow:'hidden', background:'#fff', boxShadow:'0 1px 4px rgba(0,0,0,0.06)' }}>
+                {/* Thumbnail */}
+                <div style={{ height:110, background: tool ? `linear-gradient(135deg, ${tool.g1}, ${tool.g2})` : '#f1f5f9', position:'relative', overflow:'hidden' }}>
+                  {tool?.thumbnail && (
+                    <img src={tool.thumbnail} alt={tile.name}
+                      style={{ width:'100%', height:'100%', objectFit:'cover', position:'absolute', inset:0 }} />
+                  )}
+                  <div style={{ position:'absolute', inset:0, background:'rgba(0,0,0,0.25)', display:'flex', alignItems:'flex-end', padding:8 }}>
+                    <span style={{ color:'#fff', fontSize:12, fontWeight:700 }}>{tile.name}</span>
+                  </div>
+                </div>
+                {/* Actions */}
+                <div style={{ padding:'10px 12px', display:'flex', gap:8, alignItems:'center' }}>
+                  {tool ? (
+                    <>
+                      <button onClick={() => openEdit(tool)}
+                        style={{ flex:1, padding:'6px 10px', borderRadius:7, border:'1px solid #e2e8f0', background:'#fff', color:'#374151', cursor:'pointer', fontSize:12, fontWeight:600 }}>
+                        Edit
+                      </button>
+                      <label style={{ flex:1, padding:'6px 10px', borderRadius:7, border:'1px solid #4b2e24', background:'#4b2e24', color:'#fff', cursor:'pointer', fontSize:12, fontWeight:600, textAlign:'center' }}>
+                        📷 Upload
+                        <input type="file" accept="image/*" style={{ display:'none' }}
+                          onChange={async e => {
+                            const file = e.target.files?.[0];
+                            if (!file) return;
+                            const fd = new FormData();
+                            fd.append('image', file);
+                            try {
+                              const { data } = await client.post('/healing-tools/admin/upload-thumbnail', fd, { headers: { 'Content-Type': 'multipart/form-data' } });
+                              const url = `${API_BASE}${data.url}`;
+                              await client.put(`/healing-tools/admin/${tool._id}`, { thumbnail: url });
+                              await load();
+                            } catch { alert('Upload failed'); }
+                          }} />
+                      </label>
+                    </>
+                  ) : (
+                    <button onClick={openCreate}
+                      style={{ flex:1, padding:'6px 10px', borderRadius:7, border:'1.5px dashed #cbd5e1', background:'#f8fafc', color:'#64748b', cursor:'pointer', fontSize:12 }}>
+                      + Create "{tile.name}"
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
         </div>
       </div>
 
@@ -346,12 +429,36 @@ const AdminHealingTools: React.FC = () => {
                     {form.title || 'Preview'} · {form.duration}
                   </div>
 
-                  <label style={{ display:'flex', flexDirection:'column', gap:5 }}>
-                    <span style={{ fontSize:12, fontWeight:600, color:'#374151' }}>Thumbnail URL (optional)</span>
-                    <input value={form.thumbnail ?? ''} onChange={e => setForm(f => ({ ...f, thumbnail: e.target.value }))}
-                      placeholder="https://…"
-                      style={{ padding:'8px 12px', borderRadius:8, border:'1px solid #e2e8f0', fontSize:13 }} />
-                  </label>
+                  {/* Thumbnail upload */}
+                  <div style={{ display:'flex', flexDirection:'column', gap:8 }}>
+                    <span style={{ fontSize:12, fontWeight:600, color:'#374151' }}>Thumbnail Image</span>
+                    <div style={{ display:'flex', gap:10, alignItems:'center' }}>
+                      {form.thumbnail ? (
+                        <img src={form.thumbnail} alt="thumb"
+                          style={{ width:72, height:72, objectFit:'cover', borderRadius:8, border:'1px solid #e2e8f0', flexShrink:0 }} />
+                      ) : (
+                        <div style={{ width:72, height:72, borderRadius:8, border:'1.5px dashed #cbd5e1', display:'flex', alignItems:'center', justifyContent:'center', color:'#9ca3af', fontSize:11, flexShrink:0 }}>
+                          No image
+                        </div>
+                      )}
+                      <div style={{ flex:1, display:'flex', flexDirection:'column', gap:6 }}>
+                        <label style={{ display:'inline-block', padding:'8px 14px', borderRadius:8, border:'1.5px solid #4b2e24', background:'#4b2e24', color:'#fff', cursor:'pointer', fontSize:12, fontWeight:600, textAlign:'center' }}>
+                          {uploading ? 'Uploading…' : '📷 Upload Image'}
+                          <input ref={fileInputRef} type="file" accept="image/*" style={{ display:'none' }}
+                            onChange={e => { const f = e.target.files?.[0]; if (f) handleUploadImage(f); }} />
+                        </label>
+                        <input value={form.thumbnail ?? ''} onChange={e => setForm(f => ({ ...f, thumbnail: e.target.value }))}
+                          placeholder="or paste URL…"
+                          style={{ padding:'7px 10px', borderRadius:8, border:'1px solid #e2e8f0', fontSize:12, color:'#64748b' }} />
+                      </div>
+                    </div>
+                    {form.thumbnail && (
+                      <button onClick={() => setForm(f => ({ ...f, thumbnail: '' }))}
+                        style={{ alignSelf:'flex-start', padding:'4px 10px', borderRadius:6, border:'1px solid #fecaca', background:'#fff', color:'#dc2626', cursor:'pointer', fontSize:11 }}>
+                        Remove image
+                      </button>
+                    )}
+                  </div>
 
                   <label style={{ display:'flex', flexDirection:'column', gap:5 }}>
                     <span style={{ fontSize:12, fontWeight:600, color:'#374151' }}>Interactive Type (if INTERACTIVE/TIMER)</span>
