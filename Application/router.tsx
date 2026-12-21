@@ -48,6 +48,7 @@ import AdminBulkEnroll    from "./pages/admin/AdminBulkEnroll";
 import AdminProgramPosts  from "./pages/admin/AdminProgramPosts";
 import AdminHeroBanners      from "./pages/admin/AdminHeroBanners";
 import AdminUpcomingClasses  from "./pages/admin/AdminUpcomingClasses";
+import AdminTopHealers       from "./pages/admin/AdminTopHealers";
 import AdminChat             from "./pages/admin/AdminChat";
 import AdminBroadcast               from "./pages/admin/AdminBroadcast";
 import AdminMediaLibrary            from "./pages/admin/AdminMediaLibrary";
@@ -138,6 +139,7 @@ const AppRouter: React.FC = () => (
           <Route path="home-classes"            element={<AdminHomeClasses />} />
           <Route path="hero-banners"            element={<AdminHeroBanners />} />
           <Route path="upcoming-classes"        element={<AdminUpcomingClasses />} />
+          <Route path="top-healers"             element={<AdminTopHealers />} />
           <Route path="chat"                    element={<AdminChat />} />
           <Route path="broadcast"               element={<AdminBroadcast />} />
           <Route path="media-library"           element={<AdminMediaLibrary />} />
