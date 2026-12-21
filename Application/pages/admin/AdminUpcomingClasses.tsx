@@ -122,9 +122,10 @@ const AdminUpcomingClasses: React.FC = () => {
   };
 
   // Compress image client-side via Canvas, then save as base64 data URL
-  // via the existing thumbnail-url PATCH endpoint — no server file upload needed
+  // Preserves PNG format (with transparency) for PNG uploads; JPEG for others
   const compressImage = (file: File): Promise<string> =>
     new Promise((resolve, reject) => {
+      const isPng = file.type === 'image/png';
       const img = new Image();
       img.onload = () => {
         const MAX = 900;
@@ -135,8 +136,13 @@ const AdminUpcomingClasses: React.FC = () => {
         }
         const canvas = document.createElement('canvas');
         canvas.width = width; canvas.height = height;
-        canvas.getContext('2d')!.drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL('image/jpeg', 0.82));
+        const ctx = canvas.getContext('2d')!;
+        if (isPng) {
+          // Keep transparency — do NOT fill with white
+          ctx.clearRect(0, 0, width, height);
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        resolve(isPng ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.82));
       };
       img.onerror = () => reject(new Error('Failed to load image'));
       img.src = URL.createObjectURL(file);
