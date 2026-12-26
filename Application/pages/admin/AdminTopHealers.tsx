@@ -52,7 +52,7 @@ export default function AdminTopHealers() {
     await client.post(`/top-healers/${id}/bg-image`, { imageBase64 });
     setMsg('Background uploaded!');
     load();
-  } catch { setMsg('Background upload failed'); }
+  } catch (e: any) { setMsg(e?.response?.data?.message ?? 'Background upload failed'); }
   finally { setUploading(false); }
 };
 
@@ -259,13 +259,30 @@ const triggerBgUpload = (id: string) => {
               <div style={{ fontSize: 12, color: '#8a6a5a', marginTop: 2 }}>
                 {h.duration} · Rs. {h.price} · Order #{h.order}
               </div>
-              <span style={{
-                display: 'inline-block', marginTop: 5, padding: '2px 10px', borderRadius: 12, fontSize: 11, fontWeight: 700,
-                background: h.isActive ? '#14532d' : '#3b1a1a',
-                color: h.isActive ? '#86efac' : '#fca5a5',
-              }}>
-                {h.isActive ? 'ACTIVE' : 'INACTIVE'}
-              </span>
+              <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 6, flexWrap: 'wrap' }}>
+                <span style={{
+                  display: 'inline-block', padding: '2px 10px', borderRadius: 12, fontSize: 11, fontWeight: 700,
+                  background: h.isActive ? '#14532d' : '#3b1a1a',
+                  color: h.isActive ? '#86efac' : '#fca5a5',
+                }}>
+                  {h.isActive ? 'ACTIVE' : 'INACTIVE'}
+                </span>
+                {h.bgImageUrl
+                  ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '2px 8px', borderRadius: 12, fontSize: 11, fontWeight: 700, background: '#1e1b4b', color: '#a78bfa' }}>
+                      🖼️ BG SET
+                    </span>
+                  : <span style={{ display: 'inline-block', padding: '2px 8px', borderRadius: 12, fontSize: 11, fontWeight: 600, background: '#2a1520', color: '#8a6a5a' }}>
+                      No BG
+                    </span>
+                }
+              </div>
+              {/* BG thumbnail preview */}
+              {h.bgImageUrl && (
+                <div style={{ marginTop: 8, width: 120, height: 56, borderRadius: 8, overflow: 'hidden', border: '1px solid #6b48c8' }}>
+                  <img src={h.bgImageUrl} alt="BG"
+                    style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                </div>
+              )}
             </div>
 
             {/* Actions */}
