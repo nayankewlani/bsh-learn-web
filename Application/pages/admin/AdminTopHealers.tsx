@@ -6,6 +6,7 @@ interface TopHealer {
   title: string;
   healerName: string;
   photoUrl?: string;
+  bgImageUrl?: string;
   duration: string;
   price: string;
   isVerified: boolean;
@@ -29,6 +30,8 @@ export default function AdminTopHealers() {
   const [msg, setMsg]             = useState('');
   const fileRef                   = useRef<HTMLInputElement>(null);
   const uploadForId               = useRef<string | null>(null);
+  const bgFileRef    = useRef<HTMLInputElement>(null);
+  const bgUploadForId = useRef<string | null>(null);
 
   const load = async () => {
     try {
@@ -38,6 +41,25 @@ export default function AdminTopHealers() {
       setMsg(e?.response?.data?.message ?? 'Failed to load healers');
     }
   };
+  const handleBgFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const file = e.target.files?.[0];
+  const id   = bgUploadForId.current;
+  if (!file || !id) return;
+  e.target.value = '';
+  setUploading(true);
+  try {
+    const imageBase64 = await compressImage(file);
+    await client.post(`/top-healers/${id}/bg-image`, { imageBase64 });
+    setMsg('Background uploaded!');
+    load();
+  } catch { setMsg('Background upload failed'); }
+  finally { setUploading(false); }
+};
+
+const triggerBgUpload = (id: string) => {
+  bgUploadForId.current = id;
+  bgFileRef.current?.click();
+};
 
   useEffect(() => { load(); }, []);
 
@@ -94,7 +116,7 @@ export default function AdminTopHealers() {
         setMsg('Updated successfully!');
       } else {
         await client.post('/top-healers', form);
-        setMsg('Healer card created!');
+        setMsg('Trending card created!');
       }
       setForm(blank()); setEditId(null);
       load();
@@ -129,7 +151,7 @@ export default function AdminTopHealers() {
   return (
     <div style={{ padding: '24px', maxWidth: 860, margin: '0 auto', color: '#e2d9d0' }}>
       <h2 style={{ fontSize: 22, fontWeight: 700, marginBottom: 20, color: '#f5e6d8' }}>
-        Our Top Healers
+        Trending
       </h2>
 
       {msg && (
@@ -144,7 +166,7 @@ export default function AdminTopHealers() {
       {/* ── Form ── */}
       <div style={{ background: '#1e1118', border: '1px solid #4b2e24', borderRadius: 12, padding: 24, marginBottom: 28 }}>
         <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 16, color: '#f5e6d8' }}>
-          {editId ? '✏️ Edit Healer Card' : '+ Add New Healer Card'}
+          {editId ? '✏️ Edit Trending Card' : '+ Add New Trending Card'}
         </h3>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
           {[
@@ -198,13 +220,15 @@ export default function AdminTopHealers() {
       {/* Hidden file input */}
       <input ref={fileRef} type="file" accept="image/*" style={{ display: 'none' }}
         onChange={handleFileChange} />
+      <input ref={bgFileRef} type="file" accept="image/*" style={{ display: 'none' }}
+        onChange={handleBgFileChange} />
 
       {/* ── List ── */}
       <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 12, color: '#f5e6d8' }}>
-        All Healers ({healers.length})
+        All Trending Cards ({healers.length})
       </h3>
       {healers.length === 0 && (
-        <p style={{ color: '#8a6a5a', fontStyle: 'italic' }}>No healer cards yet. Add one above.</p>
+        <p style={{ color: '#8a6a5a', fontStyle: 'italic' }}>No trending cards yet. Add one above.</p>
       )}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         {healers.map(h => (
@@ -250,6 +274,11 @@ export default function AdminTopHealers() {
                 style={{ padding: '6px 14px', borderRadius: 7, background: '#2a1520',
                   border: '1px solid #c87a44', color: '#c87a44', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
                 {uploading ? '…' : '📷 Photo'}
+              </button>
+              <button onClick={() => triggerBgUpload(h._id)} disabled={uploading}
+                style={{ padding: '6px 14px', borderRadius: 7, background: '#2a1520',
+                  border: '1px solid #6b48c8', color: '#a78bfa', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+                {uploading ? '…' : '🖼️ BG'}
               </button>
               <button onClick={() => startEdit(h)}
                 style={{ padding: '6px 14px', borderRadius: 7, background: '#c87a44',
