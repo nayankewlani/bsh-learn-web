@@ -54,6 +54,7 @@ import AdminBroadcast               from "./pages/admin/AdminBroadcast";
 import AdminMediaLibrary            from "./pages/admin/AdminMediaLibrary";
 import AdminEducatorMembership      from "./pages/admin/AdminEducatorMembership";
 import AdminHealingTools            from "./pages/admin/AdminHealingTools";
+import AdminSubAdmins              from "./pages/admin/AdminSubAdmins";
 
 const Layout: React.FC = () => (
   <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
@@ -130,6 +131,7 @@ const AppRouter: React.FC = () => (
           <Route path="live-classes" element={<AdminLiveClasses />} />
           <Route path="sessions"               element={<AdminSessions />} />
           <Route path="permissions"            element={<AdminPermissions />} />
+          <Route path="sub-admins"             element={<AdminSubAdmins />} />
           <Route path="payouts"                element={<AdminPayouts />} />
           <Route path="educator-applications"  element={<AdminEducatorApplications />} />
           <Route path="course-manager"          element={<AdminCourseManager />} />

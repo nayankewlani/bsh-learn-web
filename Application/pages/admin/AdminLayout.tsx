@@ -26,6 +26,7 @@ const NAV = [
   { to: '/admin/transactions',          label: 'Transactions' },
   { to: '/admin/payouts',               label: 'Trainer Payouts' },
   { to: '/admin/permissions',           label: 'Permissions' },
+  { to: '/admin/sub-admins',            label: 'Sub-Admins' },
   { to: '/admin/reports',              label: 'Reports' },
 ];
 
@@ -52,13 +53,14 @@ const TITLES: Record<string, string> = {
   '/admin/transactions':          'Transactions',
   '/admin/payouts':               'Trainer Payouts',
   '/admin/permissions':           'Permissions',
+  '/admin/sub-admins':            'Sub-Admins',
   '/admin/reports':              'Reports',
 };
 
 const ICONS: Record<string, string> = {
   'Overview': '▣', 'Students': '👥', 'Trainers': '🎓', 'Courses': '📚',
   'Course Manager': '⚙️', 'Store Manager': '🛍️', 'Bulk Enroll': '📥', 'Program Posts': '📢', 'Media Library': '🎬', 'Hero Banners': '🎥', 'Starting Soon': '📅', 'Home Free Classes': '🎬', 'Live Classes': '📡', 'Sessions & Calls': '📋',
-  'Educator Applications': '🎓', 'Educator Memberships': '🏅', 'Transactions': '₹', 'Trainer Payouts': '💸', 'Permissions': '🔐', 'Reports': '📊', 'Chat Viewer': '💬', 'Broadcast': '📣', 'Healing Tools': '🧘',
+  'Educator Applications': '🎓', 'Educator Memberships': '🏅', 'Transactions': '₹', 'Trainer Payouts': '💸', 'Permissions': '🔐', 'Sub-Admins': '👤', 'Reports': '📊', 'Chat Viewer': '💬', 'Broadcast': '📣', 'Healing Tools': '🧘',
 };
 
 const AdminLayout: React.FC = () => {

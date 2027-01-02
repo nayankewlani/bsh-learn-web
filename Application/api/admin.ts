@@ -237,3 +237,11 @@ export const adminCancelBroadcast    = (id: string)                             
 export const adminCheckReceipts      = (id: string)                                     => client.post(`/admin/broadcasts/${id}/check-receipts`);
 export const adminBroadcastAudience  = (type: string, id?: string)                      => client.get('/admin/broadcast-audience', { params: { type, id } });
 export const adminBroadcastOptions   = ()                                                => client.get('/admin/broadcast-options');
+
+// Sub-admin management
+export type SubAdminPermission = "courses"|"live_classes"|"affiliations"|"support"|"finance"|"notifications"|"store"|"users"|"content";
+export const adminGetSubAdmins          = ()                                                              => client.get('/admin/sub-admins');
+export const adminCreateSubAdmin        = (data: { name: string; email: string; password: string; permissions: SubAdminPermission[] }) => client.post('/admin/sub-admins', data);
+export const adminUpdateSubAdminPerms   = (id: string, permissions: SubAdminPermission[])                 => client.patch(`/admin/sub-admins/${id}/permissions`, { permissions });
+export const adminToggleSubAdmin        = (id: string)                                                    => client.patch(`/admin/sub-admins/${id}/toggle`);
+export const adminDeleteSubAdmin        = (id: string)                                                    => client.delete(`/admin/sub-admins/${id}`);
