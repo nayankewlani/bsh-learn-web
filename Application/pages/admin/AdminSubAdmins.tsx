@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import {
   adminGetSubAdmins, adminCreateSubAdmin, adminUpdateSubAdminPerms,
-  adminToggleSubAdmin, adminDeleteSubAdmin, SubAdminPermission,
+  adminToggleSubAdmin, adminDeleteSubAdmin, type SubAdminPermission,
 } from '../../api/admin';
 
 const ALL_PERMISSIONS: { key: SubAdminPermission; label: string; desc: string }[] = [
